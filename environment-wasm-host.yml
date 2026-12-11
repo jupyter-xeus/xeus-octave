@@ -1,20 +1,19 @@
 name: xeus-octave-wasm-host
 channels:
-  - https://repo.prefix.dev/emscripten-forge-4x
+  - https://repo.prefix.dev/emscripten-forge/6x
   - conda-forge
 dependencies:
-  - xeus >=6,<7
-  - xeus-lite >=5,<6
+  - xeus-lite-static >=6,<7
   - nlohmann_json
   - nlohmann_json-abi
   - octave
-  - libpng
-  - zlib
-  - libflang
-  - pcre2
-  - libblas
-  - liblapack
-  - freetype
+  - libpng-static
+  - zlib-static
+  - libflang-rt-static
+  - pcre2-static
+  - libblas-static
+  - liblapack-static
+  - freetype-static
   - plotly
 # Optional
   - octave-fuzzy-logic-toolkit
