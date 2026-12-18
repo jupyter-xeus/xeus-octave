@@ -61,6 +61,18 @@ public:
 
   virtual void glBlendFunc(GLenum sfactor, GLenum dfactor) { ::glBlendFunc(sfactor, dfactor); }
 
+// Octave 11.3.0 builds liboctinterp with HAVE_GLBLENDFUNCSEPARATE, which adds
+// this virtual to octave::opengl_functions (see oct-opengl.h) and shifts the
+// vtable. The macro is defined by CMake only when the linked liboctinterp
+// actually imports glBlendFuncSeparate, so this class layout matches the
+// library exactly.
+#if defined(HAVE_GLBLENDFUNCSEPARATE)
+  virtual void glBlendFuncSeparate(GLenum sfactor, GLenum dfactor, GLenum salpha, GLenum dalpha)
+  {
+    ::glBlendFuncSeparate(sfactor, dfactor, salpha, dalpha);
+  }
+#endif
+
   virtual void glCallList(GLuint list) { ::glCallList(list); }
 
   virtual void glClearColor(GLclampf red, GLclampf green, GLclampf blue, GLclampf alpha)

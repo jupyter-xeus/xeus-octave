@@ -83,6 +83,51 @@ endif()
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(octinterp REQUIRED IMPORTED_TARGET GLOBAL octinterp>=10.0)
 
+# Workaround for an Octave 11.3.0 packaging bug: liboctinterp is built with HAVE_GLBLENDFUNCSEPARATE
+# (which adds a virtual method to octave::opengl_functions, shifting its vtable), but the installed
+# octave-config.h does not export the macro. Downstream code compiled without it gets a mismatched
+# vtable layout and virtual calls such as opengl_functions::glViewport crash. Detect the mismatch
+# and compensate.
+if(octinterp_VERSION VERSION_GREATER_EQUAL 11.0)
+    file(
+        GLOB OCTAVE_CONFIG_H
+        LIST_DIRECTORIES false
+        "${octinterp_INCLUDE_DIRS}/octave-config.h"
+        "${octinterp_INCLUDE_DIRS}/octave/octave-config.h"
+    )
+    set(OCTAVE_CONFIG_DEFINES_GLBLEND OFF)
+    foreach(_h ${OCTAVE_CONFIG_H})
+        file(READ "${_h}" _c)
+        if(_c MATCHES "define[ \t]+HAVE_GLBLENDFUNCSEPARATE")
+            set(OCTAVE_CONFIG_DEFINES_GLBLEND ON)
+        endif()
+    endforeach()
+    if(NOT OCTAVE_CONFIG_DEFINES_GLBLEND)
+        find_library(
+            OCTINTERP_SHARED_LIB
+            NAMES octinterp
+            PATHS ${octinterp_LIBRARY_DIRS} ${octinterp_LIBDIR}
+            PATH_SUFFIXES "octave/${octinterp_VERSION}" "octave"
+        )
+        if(OCTINTERP_SHARED_LIB AND CMAKE_NM)
+            execute_process(
+                COMMAND ${CMAKE_NM} -D "${OCTINTERP_SHARED_LIB}"
+                OUTPUT_VARIABLE _nm_out
+                ERROR_QUIET
+            )
+            if(_nm_out MATCHES "U glBlendFuncSeparate")
+                message(
+                    STATUS
+                        "Octave ${octinterp_VERSION}: liboctinterp built with "
+                        "HAVE_GLBLENDFUNCSEPARATE but octave-config.h does not "
+                        "export it; defining it for xeus-octave (ABI workaround)"
+                )
+                add_compile_definitions(HAVE_GLBLENDFUNCSEPARATE=1)
+            endif()
+        endif()
+    endif()
+endif()
+
 # Configuration
 # =============
 

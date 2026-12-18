@@ -66,6 +66,10 @@ private:
 
   octave::interpreter m_octave_interpreter;
 
+  // Guards the load-path add hook against re-entrant prepends: since
+  // Octave 11, load_path::prepend itself triggers the add hook
+  bool m_in_add_hook = false;
+
   io::xoctave_output m_stdout{"stdout"};
   io::xoctave_output m_stderr{"stderr"};
   io::xoctave_input m_stdin;
