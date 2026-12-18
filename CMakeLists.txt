@@ -321,7 +321,7 @@ macro(xeus_octave_create_target target_name linkage output_name)
         target_link_libraries(
             ${target_name}
             PUBLIC xeus PkgConfig::octinterp
-            PRIVATE FortranRuntime
+            PRIVATE flang_rt.runtime
         )
     else()
         target_link_libraries(
@@ -395,7 +395,7 @@ if(XEUS_OCTAVE_BUILD_EXECUTABLE)
             PRIVATE
             ${octinterp_LDFLAGS}
             PRIVATE
-            "SHELL: -L${CMAKE_INSTALL_PREFIX}/lib -lfreetype -lFortranDecimal -Wl,--allow-multiple-definition"
+            "SHELL: -L${CMAKE_INSTALL_PREFIX}/lib -lfreetype -lflang_rt.runtime -Wl,--allow-multiple-definition"
         )
     endif()
 endif()
