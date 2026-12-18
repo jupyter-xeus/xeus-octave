@@ -43,8 +43,6 @@
 #include <octave/ov-builtin.h>
 #include <octave/ov.h>
 #include <octave/ovl.h>
-#include <octave/parse.h>
-#include <octave/pt-stmt.h>
 #include <octave/quit.h>
 #include <octave/sighandlers.h>
 #include <octave/utils.h>
@@ -109,11 +107,12 @@ std::optional<nl::json> get_help_for_symbol(octave::interpreter& interpreter, st
 
   try
   {
-    std::string text;
-    std::string format;
-
     // Get the texinfo help text from the interpreter
-    interpreter.get_help_system().get_help_text(name, text, format);
+    // (get_help_text is a built-in method, the help_system class itself
+    // is not part of the exported Octave 11 API)
+    octave_value_list help_text = interpreter.feval("get_help_text", ovl(name), 2);
+    std::string text = help_text(0).string_value();
+    std::string format = help_text(1).string_value();
 
 #ifdef __EMSCRIPTEN__
     // Unable to start subprocess for 'makeinfo ...'
@@ -205,48 +204,6 @@ std::vector<std::string> fix_traceback(std::string const& ename, std::string con
   return fix_traceback(ename, evalue, std::move(trace_back));
 }
 
-void fix_parse_error(std::string& evalue, std::string const& code, int line, int col)
-{
-  std::ostringstream new_evalue;
-  std::istringstream cell(code);
-  std::string text;
-  int i = 1;
-
-  new_evalue << evalue;
-  new_evalue.seekp(-1, std::ios_base::end);  // Remove last '\n'
-
-  do
-  {
-    if (!std::getline(cell, text))
-    {
-      text = "";
-      break;
-    }
-  } while (i++ < line);
-
-  if (!text.empty())
-  {
-    std::size_t len = text.length();
-
-    if (text[len - 1] == '\n')
-      text.resize(len - 1);
-
-    // Print the line, maybe with a pointer near the error token.
-
-    new_evalue << ">>> " << text << "\n";
-
-    if (col == 0)
-      col = static_cast<int>(len);
-
-    for (int j = 0; j < col + 3; j++)
-      new_evalue << " ";
-
-    new_evalue << "^";
-  }
-
-  evalue = new_evalue.str();
-}
-
 }  // namespace
 
 xoctave_interpreter::xoctave_interpreter()
@@ -256,29 +213,12 @@ xoctave_interpreter::xoctave_interpreter()
 
 void xoctave_interpreter::execute_request_impl(
   send_reply_callback cb,
-  int execution_count,
+  int /*execution_count*/,
   std::string const& code,
   xeus::execute_request_config config,
   nl::json /*user_expressions*/
 )
 {
-  class parser : public octave::parser
-  {
-  public:
-
-    parser(int execution_count, std::string const& eval_string, octave::interpreter& interp) :
-      octave::parser(eval_string, interp)
-    {
-      m_lexer.m_force_script = true;
-      m_lexer.prep_for_file();
-      m_lexer.m_fcn_file_name = m_lexer.m_fcn_file_full_name = "cell[" + std::to_string(execution_count) + "]";
-    }
-
-    octave_value primary_fcn() { return m_primary_fcn; }
-
-    bool parse_error() const { return !m_parse_error_msg.empty(); }
-  };
-
   class splinter_cell
   {
   public:
@@ -288,7 +228,9 @@ void xoctave_interpreter::execute_request_impl(
       if (m_silent)
       {
         m_interp.get_evaluator().silent_functions(true);
-        m_interp.get_output_system().page_screen_output(false);
+        // page_screen_output is a built-in function, the output_system class
+        // itself is not part of the exported Octave 11 API
+        m_interp.feval("page_screen_output", ovl(false), 0);
         p_out_orig = std::cout.rdbuf();
         p_err_orig = std::cerr.rdbuf();
         std::cout.rdbuf(m_null_stream.rdbuf());
@@ -302,7 +244,7 @@ void xoctave_interpreter::execute_request_impl(
       {
         std::cerr.rdbuf(p_err_orig);
         std::cout.rdbuf(p_out_orig);
-        m_interp.get_output_system().page_screen_output(true);
+        m_interp.feval("page_screen_output", ovl(true), 0);
         m_interp.get_evaluator().silent_functions(false);
       }
     }
@@ -355,7 +297,9 @@ void xoctave_interpreter::execute_request_impl(
     splinter_cell guard(m_octave_interpreter, config.silent);
 
     // Execute code
-    auto str_parser = parser(execution_count, code, m_octave_interpreter);
+    // (octave::parser is not part of the exported Octave 11 API, so we go
+    // through the exported interpreter::eval_string instead)
+    int parse_status = 0;
 
     // Clear current figure
     // This is useful for creating a figure in every cell, otherwise running code
@@ -369,10 +313,7 @@ void xoctave_interpreter::execute_request_impl(
     try
     {
       // Code evaluation
-      str_parser.run();
-      octave_value ov_fcn = str_parser.primary_fcn();
-      octave_user_code* ov_code = ov_fcn.user_code_value();
-      ov_code->call(m_octave_interpreter.get_evaluator(), 0, octave_value_list());
+      m_octave_interpreter.eval_string(code, false, parse_status, 0);
     }
     catch (octave::interrupt_exception const&)
     {
@@ -391,19 +332,6 @@ void xoctave_interpreter::execute_request_impl(
     {
       auto const ename = "Execution exception";
       auto evalue = e.message();
-      if (str_parser.parse_error())
-      {
-        // Add code where the error happened
-        // FIXME: we have to do this because by specifiyng that the file
-        // currently being executed is `cell[x]`, whenever there is a parse
-        // error, octave will try to read `cell[x]` file to get the code where
-        // the error happened. Being that it obviously does not exist, no
-        // information about the wrong code is being reported
-        int line = str_parser.get_lexer().m_filepos.line();
-        int col = str_parser.get_lexer().m_filepos.column() - 1;  // Adjust column
-
-        fix_parse_error(evalue, code, line, col);
-      }
       auto traceback = fix_traceback(ename, evalue, e.stack_trace());
       m_octave_interpreter.get_error_system().save_exception(e);
       result = handle_exception(config.silent, ename, evalue, std::move(traceback));
@@ -445,12 +373,17 @@ void xoctave_interpreter::configure_impl()
   m_octave_interpreter.get_load_path().set_add_hook(
     [prevhook = m_octave_interpreter.get_load_path().get_add_hook(), this](std::string const& s)
     {
-      m_octave_interpreter.get_load_path().prepend(XEUS_OCTAVE_OVERRIDE_PATH);
+      if (!m_in_add_hook)
+      {
+        m_in_add_hook = true;
+        m_octave_interpreter.get_load_path().prepend(XEUS_OCTAVE_OVERRIDE_PATH);
+        m_in_add_hook = false;
+      }
       prevhook(s);
     }
   );
 
-  m_octave_interpreter.get_output_system().page_screen_output(true);
+  m_octave_interpreter.feval("page_screen_output", ovl(true), 0);
 
   // Register the graphics toolkits
 #ifndef __EMSCRIPTEN__
