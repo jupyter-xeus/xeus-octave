@@ -10,7 +10,10 @@ dependencies:
   - octave
   - libpng
   - zlib
-  - libflang
+  # libflang >= 22 renamed the runtime archives (libflang_rt.runtime.a) and no
+  # longer ships libFortranDecimal/libFortranRuntime, which the emscripten-forge
+  # octave build still links against (-lFortranDecimal -lFortranRuntime)
+  - libflang >=20,<22
   - pcre2
   - libblas
   - liblapack
