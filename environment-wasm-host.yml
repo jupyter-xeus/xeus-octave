@@ -1,22 +1,24 @@
 name: xeus-octave-wasm-host
 channels:
-  - https://repo.prefix.dev/emscripten-forge-4x
+  - https://prefix.dev/emscripten-forge/6x
   - conda-forge
 dependencies:
-  - xeus >=6,<7
-  - xeus-lite >=5,<6
+  - xeus >=7,<8
+  - xeus-lite-static >=6,<7
   - nlohmann_json
   - nlohmann_json-abi
   - octave
-  - libpng
+  - libpng-static
   - zlib
-  # libflang >= 22 renamed the runtime archives (libflang_rt.runtime.a) and no
-  # longer ships libFortranDecimal/libFortranRuntime, which the emscripten-forge
-  # octave build still links against (-lFortranDecimal -lFortranRuntime)
-  - libflang >=20,<22
-  - pcre2
-  - libblas
-  - liblapack
+  - libflang-rt
+  # the 6x wasm octave build imports these but does not declare them
+  - libbzip2-static
+  - libtiff-static
+  - libxml2-static
+  - libjpeg-turbo-static
+  - libpcre2
+  - libblas-static
+  - liblapack-static
   - freetype
   - plotly
 # Optional
