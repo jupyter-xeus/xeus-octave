@@ -15,17 +15,24 @@ defaults:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
+        octave: ["10.*", "11.*"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v6
+      - name: Render environment file for Octave ${{ matrix.octave }}
+        run: sed "s/^\(  - octave =\).*/\1${{ matrix.octave }}/" environment-dev.yml > environment-ci.yml
       - name: Install micromamba
         uses: mamba-org/setup-micromamba@v2
         with:
-          environment-file: environment-dev.yml
+          environment-file: environment-ci.yml
           environment-name: xeus-octave
-          cache-downloads: true
+          # The downloads cache also caches the repodata shard index under a
+          # platform-only key, so a stale index can hide newly published
+          # Octave versions (e.g. 11.3.0). Disable it for the matrix job.
+          cache-downloads: false
       - name: Configure
         run: cmake --preset conda-debug
       - name: Build
@@ -51,7 +58,9 @@ jobs:
         with:
           environment-file: environment-dev.yml
           environment-name: xeus-octave
-          cache-downloads: true
+          # Avoid the platform-keyed repodata shard index cache (stale indexes
+          # hide newly published packages, e.g. octave 11.3.0)
+          cache-downloads: false
       - name: Set PYTHON_HASH
         run: echo "PYTHON_HASH=$(python -VV | sha256sum | cut -d' ' -f1)" >> $GITHUB_ENV
       - uses: actions/cache@v5
@@ -70,7 +79,9 @@ jobs:
         with:
           environment-file: environment-dev.yml
           environment-name: xeus-octave
-          cache-downloads: true
+          # Avoid the platform-keyed repodata shard index cache (stale indexes
+          # hide newly published packages, e.g. octave 11.3.0)
+          cache-downloads: false
       - name: Build documentation
         run: SPHINXOPTS="-W" make -C docs html
       - name: Test documentation links
