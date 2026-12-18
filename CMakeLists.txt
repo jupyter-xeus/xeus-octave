@@ -395,7 +395,7 @@ if(XEUS_OCTAVE_BUILD_EXECUTABLE)
             PRIVATE
             ${octinterp_LDFLAGS}
             PRIVATE
-            "SHELL: -L${CMAKE_INSTALL_PREFIX}/lib -lfreetype -lflang_rt.runtime -Wl,--allow-multiple-definition"
+            "SHELL: -L${CMAKE_INSTALL_PREFIX}/lib -lfreetype -lflang_rt.runtime -ltiff -ljpeg -lbz2 -lxml2 -lz -Wl,--allow-multiple-definition"
         )
     endif()
 endif()

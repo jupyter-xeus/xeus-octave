@@ -11,6 +11,11 @@ dependencies:
   - libpng-static
   - zlib
   - libflang-rt
+  # the 6x wasm octave build imports these but does not declare them
+  - libbzip2-static
+  - libtiff-static
+  - libxml2-static
+  - libjpeg-turbo-static
   - libpcre2
   - libblas-static
   - liblapack-static
