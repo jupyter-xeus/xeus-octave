@@ -380,6 +380,8 @@ if(XEUS_OCTAVE_BUILD_EXECUTABLE)
         add_executable(xoctave ${XEUS_OCTAVE_MAIN_WASM_SRC})
         target_link_libraries(xoctave PRIVATE xeus-lite)
         xeus_octave_set_kernel_options(xoctave)
+        # emscripten 6 defaults to an older C++ standard; xeus-lite 6 headers (embind) require C++17
+        target_compile_features(xoctave PRIVATE cxx_std_17)
 
         xeus_wasm_compile_options(xoctave)
         xeus_wasm_link_options(xoctave "web,worker")
