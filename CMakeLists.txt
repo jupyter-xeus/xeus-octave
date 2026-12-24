@@ -321,7 +321,7 @@ macro(xeus_octave_create_target target_name linkage output_name)
         target_link_libraries(
             ${target_name}
             PUBLIC xeus PkgConfig::octinterp
-            PRIVATE FortranRuntime
+            PRIVATE flang_rt.runtime
         )
     else()
         target_link_libraries(
@@ -380,6 +380,8 @@ if(XEUS_OCTAVE_BUILD_EXECUTABLE)
         add_executable(xoctave ${XEUS_OCTAVE_MAIN_WASM_SRC})
         target_link_libraries(xoctave PRIVATE xeus-lite)
         xeus_octave_set_kernel_options(xoctave)
+        # emscripten 6 defaults to an older C++ standard; xeus-lite 6 headers (embind) require C++17
+        target_compile_features(xoctave PRIVATE cxx_std_17)
 
         xeus_wasm_compile_options(xoctave)
         xeus_wasm_link_options(xoctave "web,worker")
@@ -393,7 +395,7 @@ if(XEUS_OCTAVE_BUILD_EXECUTABLE)
             PRIVATE
             ${octinterp_LDFLAGS}
             PRIVATE
-            "SHELL: -L${CMAKE_INSTALL_PREFIX}/lib -lfreetype -lFortranDecimal -Wl,--allow-multiple-definition"
+            "SHELL: -L${CMAKE_INSTALL_PREFIX}/lib -lfreetype -lflang_rt.runtime -ltiff -ljpeg -lbz2 -lxml2 -lz -Wl,--allow-multiple-definition"
         )
     endif()
 endif()
