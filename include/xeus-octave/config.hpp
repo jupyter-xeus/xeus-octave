@@ -10,8 +10,8 @@
 #define XEUS_OCTAVE_CONFIG_HPP
 
 // Project version
-#define XEUS_OCTAVE_VERSION_MAJOR 0
-#define XEUS_OCTAVE_VERSION_MINOR 7
+#define XEUS_OCTAVE_VERSION_MAJOR 1
+#define XEUS_OCTAVE_VERSION_MINOR 0
 #define XEUS_OCTAVE_VERSION_PATCH 0
 
 // Composing the version string from major, minor and patch
